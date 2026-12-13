@@ -198,6 +198,43 @@ workers:
 	c.Assert(config.Workers["job"].Cmd, DeepEquals, []string{"/bin/sh", "./capture.sh", "", "value", "", "", "null", "8.0"})
 }
 
+func (s *ConfigSuite) TestHTTPConfigKeepsMergedDefaults(c *C) {
+	dir := c.MkDir()
+	c.Assert(os.WriteFile(filepath.Join(dir, ".symfony.local.yaml"), []byte(`defaults: &defaults
+    http:
+        document_root: public_html
+        port: 8000
+<<: *defaults
+http:
+    port: 8080
+`), 0644), IsNil)
+
+	config, err := NewConfigFromDirectory(zerolog.Nop(), dir, dir)
+	c.Assert(err, IsNil)
+	project, err := New(config, "test")
+	c.Assert(err, IsNil)
+	c.Assert(project.HTTP.DocumentRoot, Equals, filepath.Join(dir, "public_html")+string(os.PathSeparator))
+	c.Assert(project.HTTP.Port, Equals, 8080)
+}
+
+func (s *ConfigSuite) TestHTTPConfigKeepsMergeSequencePrecedence(c *C) {
+	dir := c.MkDir()
+	c.Assert(os.WriteFile(filepath.Join(dir, ".symfony.local.yaml"), []byte(`preferred: &preferred
+    http:
+        port: 8080
+fallback: &fallback
+    http:
+        document_root: public_html
+        port: 8000
+<<: [*preferred, *fallback]
+`), 0644), IsNil)
+
+	config, err := NewConfigFromDirectory(zerolog.Nop(), dir, dir)
+	c.Assert(err, IsNil)
+	c.Assert(config.HTTP.DocumentRoot, Equals, "public_html")
+	c.Assert(config.HTTP.Port, Equals, 8080)
+}
+
 func (s *ConfigSuite) TestEmptyConfigFile(c *C) {
 	configFile := filepath.Join(c.MkDir(), ".symfony.local.yaml")
 	c.Assert(os.WriteFile(configFile, []byte("# nothing configured yet\n"), 0644), IsNil)

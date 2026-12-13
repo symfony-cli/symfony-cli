@@ -31,8 +31,9 @@ import (
 //
 // Like gopkg.in/yaml.v2, it accepts empty input and duplicate mapping keys
 // (the last occurrence wins) so that existing configuration files keep working.
-func UnmarshalYAML(in []byte, out any) error {
-	loader, err := yaml.NewLoader(bytes.NewReader(in), yaml.WithV3Defaults(), yaml.WithUniqueKeys(false), yaml.WithSingleDocument())
+func UnmarshalYAML(in []byte, out any, options ...yaml.Option) error {
+	defaults := []yaml.Option{yaml.WithV3Defaults(), yaml.WithUniqueKeys(false), yaml.WithSingleDocument()}
+	loader, err := yaml.NewLoader(bytes.NewReader(in), append(defaults, options...)...)
 	if err != nil {
 		return errors.WithStack(err)
 	}
