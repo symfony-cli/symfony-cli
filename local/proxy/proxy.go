@@ -180,7 +180,6 @@ func New(config *Config, ca *cert.CA, logger *log.Logger, debug bool, appVersion
 		// They don't use TLSConfig but let's keep them in sync
 		goproxy.OkConnect.TLSConfig = goproxy.MitmConnect.TLSConfig
 		goproxy.RejectConnect.TLSConfig = goproxy.MitmConnect.TLSConfig
-		goproxy.HTTPMitmConnect.TLSConfig = goproxy.MitmConnect.TLSConfig
 	}
 	proxy.NonproxyHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Server", "symfony-cli/"+appVersion)
