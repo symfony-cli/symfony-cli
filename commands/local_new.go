@@ -21,6 +21,7 @@ package commands
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -30,7 +31,7 @@ import (
 	"regexp"
 	"strings"
 
-	compose "github.com/compose-spec/compose-go/cli"
+	compose "github.com/compose-spec/compose-go/v2/cli"
 	"github.com/hashicorp/go-version"
 	"github.com/pkg/errors"
 	"github.com/symfony-cli/console"
@@ -343,13 +344,14 @@ func parseDockerComposeServices(finder serviceVersionFinder, dir string) ([]*Clo
 	if err != nil {
 		return nil, nil
 	}
-	project, err := compose.ProjectFromOptions(options)
+	project, err := options.LoadProject(context.Background())
 	if err != nil {
 		return nil, nil
 	}
 
 	seen := map[string]bool{}
-	for _, service := range project.Services {
+	for _, name := range project.ServiceNames() {
+		service := project.Services[name]
 		for _, port := range service.Ports {
 			var s *CloudService
 			switch port.Target {

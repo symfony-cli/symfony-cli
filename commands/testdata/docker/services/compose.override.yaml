@@ -1,0 +1,4 @@
+services:
+  cache:
+    ports:
+      - "6379"

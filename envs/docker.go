@@ -36,8 +36,8 @@ import (
 	"time"
 	"unicode"
 
-	compose "github.com/compose-spec/compose-go/cli"
-	composeConsts "github.com/compose-spec/compose-go/consts"
+	compose "github.com/compose-spec/compose-go/v2/cli"
+	composeConsts "github.com/compose-spec/compose-go/v2/consts"
 	"github.com/docker/docker/api/types/container"
 	docker "github.com/docker/docker/client"
 	"github.com/symfony-cli/symfony-cli/util"
