@@ -140,11 +140,10 @@ func (s *Server) Start(errChan chan error) (int, error) {
 	s.httpsserver = &http.Server{
 		Handler: proxyHandler,
 		TLSConfig: &tls.Config{
-			PreferServerCipherSuites: true,
-			CurvePreferences:         []tls.CurveID{tls.CurveP521, tls.CurveP384, tls.CurveP256},
-			Certificates:             []tls.Certificate{cert},
-			NextProtos:               []string{"h2", "http/1.1"},
-			KeyLogWriter:             keyLogWriter,
+			CurvePreferences: []tls.CurveID{tls.CurveP521, tls.CurveP384, tls.CurveP256},
+			Certificates:     []tls.Certificate{cert},
+			NextProtos:       []string{"h2", "http/1.1"},
+			KeyLogWriter:     keyLogWriter,
 		},
 	}
 
