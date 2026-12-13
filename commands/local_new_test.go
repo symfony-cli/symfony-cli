@@ -24,6 +24,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/symfony-cli/symfony-cli/local/upsun"
@@ -114,5 +117,38 @@ func TestParseCLIServicesWithVersionDoesNotQueryRegistry(t *testing.T) {
 func TestParseCLIServicesRegistryError(t *testing.T) {
 	if _, err := parseCLIServices(failingUpsunRegistry{}, []string{"database:postgresql"}); !errors.Is(err, errRegistryUnavailable) {
 		t.Errorf("expected the registry error, got %v", err)
+	}
+}
+
+func TestParseDockerComposeServicesDetection(t *testing.T) {
+	registry := fakeUpsunRegistry{"mariadb": "10.11", "oracle-mysql": "8.0", "redis": "7.2", "rabbitmq": "3.13"}
+	result, err := parseDockerComposeServices(registry, "testdata/docker/services/")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, s := range result {
+		got = append(got, s.Name+":"+s.Type+":"+s.Version)
+	}
+	expected := []string{"cache:redis:7.2", "database:mariadb:10.11", "mysql:oracle-mysql:8.0", "queue:rabbitmq:3.13"}
+	if strings.Join(got, ",") != strings.Join(expected, ",") {
+		t.Errorf("got %v, expected %v", got, expected)
+	}
+}
+
+func TestParseDockerComposeServicesWithoutValidProject(t *testing.T) {
+	invalid := t.TempDir()
+	if err := os.WriteFile(filepath.Join(invalid, "compose.yaml"), []byte("services:\n  database:\n    image: postgres\n    foo: bar\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, dir := range map[string]string{"no compose file": t.TempDir(), "invalid compose file": invalid} {
+		t.Run(name, func(t *testing.T) {
+			result, err := parseDockerComposeServices(failingUpsunRegistry{}, dir)
+			if err != nil || result != nil {
+				t.Errorf("expected no services and no error, got %v, %v", result, err)
+			}
+		})
 	}
 }

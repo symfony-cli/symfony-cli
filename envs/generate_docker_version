@@ -25,5 +25,5 @@ cat <<EOF > docker_version.go
 
 package envs
 
-const dockerClientVersion = "$(go list -m all | grep github.com/docker/docker | awk -F '[ +]' '{print $2}')"
+const dockerClientVersion = "$(go list -m -f '{{.Version}}' github.com/moby/moby/client)"
 EOF

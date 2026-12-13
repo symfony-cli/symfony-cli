@@ -36,10 +36,11 @@ import (
 	"time"
 	"unicode"
 
-	compose "github.com/compose-spec/compose-go/cli"
-	composeConsts "github.com/compose-spec/compose-go/consts"
-	"github.com/docker/docker/api/types/container"
-	docker "github.com/docker/docker/client"
+	compose "github.com/compose-spec/compose-go/v2/cli"
+	composeConsts "github.com/compose-spec/compose-go/v2/consts"
+	"github.com/moby/moby/api/types/container"
+	docker "github.com/moby/moby/client"
+	"github.com/pkg/errors"
 	"github.com/symfony-cli/symfony-cli/util"
 	"github.com/symfony-cli/terminal"
 )
@@ -54,7 +55,7 @@ func ComputeDockerUserAgent(appName, appVersion string) {
 	dockerUserAgent = fmt.Sprintf("Docker-Client/%s %s/%s", dockerClientVersion, appName, appVersion)
 }
 
-type sortedPorts []container.Port
+type sortedPorts []container.PortSummary
 
 func (ps sortedPorts) Len() int      { return len(ps) }
 func (ps sortedPorts) Swap(i, j int) { ps[i], ps[j] = ps[j], ps[i] }
@@ -85,17 +86,23 @@ func (l *Local) RelationshipsFromDocker() Relationships {
 		return nil
 	}
 
-	client, err := docker.NewClientWithOpts(
+	opts := []docker.Opt{
 		docker.FromEnv,
-		dockerUseDesktopSocketIfAvailable,
-		docker.WithAPIVersionNegotiation(),
 		// we use a short timeout here because we don't want to impact
 		// negatively performance when Docker is not reachable
-		docker.WithTimeout(2*time.Second),
+		docker.WithTimeout(2 * time.Second),
 		// defining a User Agent to avoid having the Docker API being slow
 		// see https://github.com/docker/for-mac/issues/7575
 		docker.WithUserAgent(dockerUserAgent),
-	)
+	}
+	var client *docker.Client
+	host, err := dockerDesktopHost()
+	if err == nil {
+		if host != "" {
+			opts = append(opts, docker.WithHost(host))
+		}
+		client, err = docker.New(opts...)
+	}
 	if err != nil {
 		if l.Debug {
 			fmt.Fprintf(os.Stderr, "ERROR: %s\n", err)
@@ -104,7 +111,7 @@ func (l *Local) RelationshipsFromDocker() Relationships {
 	}
 	defer client.Close()
 
-	containers, err := client.ContainerList(context.Background(), container.ListOptions{})
+	containers, err := client.ContainerList(context.Background(), docker.ContainerListOptions{})
 	if err != nil {
 		if docker.IsErrConnectionFailed(err) {
 			terminal.Logger.Warn().Msg(err.Error())
@@ -121,7 +128,7 @@ func (l *Local) RelationshipsFromDocker() Relationships {
 	project = normalizeDockerComposeProjectName(project)
 
 	relationships := Relationships{}
-	for _, container := range containers {
+	for _, container := range containers.Items {
 		p, ok := container.Labels["com.docker.compose.project"]
 		if !ok {
 			continue
@@ -184,13 +191,14 @@ func (l *Local) dockerServiceToRelationship(client *docker.Client, container con
 		return nil
 	}
 
-	c, err := client.ContainerInspect(context.Background(), container.ID)
+	inspect, err := client.ContainerInspect(context.Background(), container.ID, docker.ContainerInspectOptions{})
 	if err != nil {
 		if l.Debug {
 			fmt.Fprintf(os.Stderr, "  ERROR: error while inspecting container \"%s\": %s\n", container.Names[0][1:], err)
 		}
 		return nil
 	}
+	c := inspect.Container
 
 	if l.Debug {
 		for _, env := range c.Config.Env {
@@ -546,7 +554,7 @@ func (l *Local) dockerServiceToRelationship(client *docker.Client, container con
 // addresses of a Mercure container (SERVER_NAME, "localhost" by default), as
 // the hub only answers on that port, with that scheme, and for that host.
 // It falls back to plain HTTP on the first published port.
-func mercureEndpoint(serverName string, ports []container.Port) (scheme, hostname string, port container.Port) {
+func mercureEndpoint(serverName string, ports []container.PortSummary) (scheme, hostname string, port container.PortSummary) {
 	if serverName == "" {
 		serverName = "localhost"
 	}
@@ -601,22 +609,23 @@ func formatDockerPort(port uint16) string {
 	return strconv.FormatInt(int64(port), 10)
 }
 
-func dockerUseDesktopSocketIfAvailable(c *docker.Client) error {
-	if c.DaemonHost() != docker.DefaultDockerHost {
-		return nil
+// dockerDesktopHost returns the Docker Desktop socket when DOCKER_HOST is unset or set to the default host.
+func dockerDesktopHost() (string, error) {
+	if host := os.Getenv(docker.EnvOverrideHost); host != "" && host != docker.DefaultDockerHost {
+		return "", nil
 	}
 
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return err
+		return "", errors.WithStack(err)
 	}
 
 	socketPath := filepath.Join(homeDir, ".docker/run/docker.sock")
 	if _, err := os.Stat(socketPath); err != nil {
-		return nil
+		return "", nil
 	}
 
-	return docker.WithHost(`unix://` + socketPath)(c)
+	return `unix://` + socketPath, nil
 }
 
 func getEnvValue(env string, key string) string {

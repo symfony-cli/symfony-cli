@@ -1,0 +1,20 @@
+services:
+  queue:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5672"
+      - "15672"
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "127.0.0.1:3307:3306"
+  database:
+    image: mariadb:10.11
+    ports:
+      - "3306"
+  cache:
+    image: redis:7.2-alpine
+  web:
+    image: nginx
+    ports:
+      - "80"
