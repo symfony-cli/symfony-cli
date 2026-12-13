@@ -278,8 +278,27 @@ type fileConfig struct {
 }
 
 type workerFileConfig struct {
-	Cmd   []string `yaml:"cmd"`
-	Watch []string `yaml:"watch"`
+	Cmd   workerCommand `yaml:"cmd"`
+	Watch []string      `yaml:"watch"`
+}
+
+type workerCommand []string
+
+func (cmd *workerCommand) UnmarshalYAML(unmarshal func(any) error) error {
+	// YAML v4 drops nulls from []string, but an empty argument must keep its position.
+	var args []*string
+	if err := unmarshal(&args); err != nil {
+		return err
+	}
+
+	*cmd = make(workerCommand, len(args))
+	for i, arg := range args {
+		if arg != nil {
+			(*cmd)[i] = *arg
+		}
+	}
+
+	return nil
 }
 
 // Should only be used when for customers

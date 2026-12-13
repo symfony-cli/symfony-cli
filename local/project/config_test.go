@@ -179,10 +179,23 @@ workers:
 	c.Assert(config.HTTP.TlsKeyLogFile, IsNil)
 	c.Assert(config.Proxy.Domains, DeepEquals, []string{"wildcard", "on"})
 	c.Assert(config.Workers, HasLen, 3)
-	c.Assert(config.Workers["docker_compose"].Cmd, DeepEquals, []string{"docker", "compose", "up"})
-	c.Assert(config.Workers["messenger_consume_async"].Cmd, DeepEquals, []string{"symfony", "console", "messenger:consume", "async"})
-	c.Assert(config.Workers["my_worker"].Cmd, DeepEquals, []string{"symfony", "console", "app:bar"})
+	c.Assert(config.Workers["docker_compose"].Cmd, DeepEquals, workerCommand{"docker", "compose", "up"})
+	c.Assert(config.Workers["messenger_consume_async"].Cmd, DeepEquals, workerCommand{"symfony", "console", "messenger:consume", "async"})
+	c.Assert(config.Workers["my_worker"].Cmd, DeepEquals, workerCommand{"symfony", "console", "app:bar"})
 	c.Assert(config.Workers["my_worker"].Watch, DeepEquals, []string{"config", "src"})
+}
+
+func (s *ConfigSuite) TestWorkerCommandPreservesNullArguments(c *C) {
+	dir := c.MkDir()
+	c.Assert(os.WriteFile(filepath.Join(dir, ".symfony.local.yaml"), []byte(`empty: &empty null
+workers:
+    job:
+        cmd: [/bin/sh, ./capture.sh, null, value, *empty, '', 'null', 8.0]
+`), 0644), IsNil)
+
+	config, err := NewConfigFromDirectory(zerolog.Nop(), dir, dir)
+	c.Assert(err, IsNil)
+	c.Assert(config.Workers["job"].Cmd, DeepEquals, []string{"/bin/sh", "./capture.sh", "", "value", "", "", "null", "8.0"})
 }
 
 func (s *ConfigSuite) TestEmptyConfigFile(c *C) {
