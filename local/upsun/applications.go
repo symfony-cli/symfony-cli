@@ -25,8 +25,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/symfony-cli/symfony-cli/util"
 	"github.com/symfony-cli/terminal"
-	yaml "gopkg.in/yaml.v2"
 )
 
 var skippedDirectories = map[string]interface{}{
@@ -117,7 +117,7 @@ func FindLocalApplications(rootDirectory string) LocalApplications {
 
 			if product == Flex {
 				var config UpsunDotYaml
-				if err := yaml.Unmarshal(content, &config); err != nil {
+				if err := util.UnmarshalYAML(content, &config); err != nil {
 					terminal.Logger.Error().Msgf("Could not decode %s YAML file: %s\n", file, err)
 					continue
 				}
@@ -132,7 +132,7 @@ func FindLocalApplications(rootDirectory string) LocalApplications {
 
 			if strings.HasSuffix(file, filepath.Join(".platform", "applications.yaml")) {
 				var multiApps ApplicationsDotYaml
-				if err := yaml.Unmarshal(content, &multiApps); err != nil {
+				if err := util.UnmarshalYAML(content, &multiApps); err != nil {
 					terminal.Logger.Error().Msgf("Could not decode %s YAML file: %s\n", file, err)
 					continue
 				}
@@ -148,7 +148,7 @@ func FindLocalApplications(rootDirectory string) LocalApplications {
 				DefinitionFile: file,
 				LocalRootDir:   filepath.Dir(file),
 			}
-			if err := yaml.Unmarshal(content, &app); err != nil {
+			if err := util.UnmarshalYAML(content, &app); err != nil {
 				terminal.Logger.Error().Msgf("Could not decode %s YAML file: %s\n", file, err)
 				continue
 			}

@@ -28,7 +28,7 @@ import (
 
 	"github.com/pkg/errors"
 	"github.com/symfony-cli/symfony-cli/git"
-	"gopkg.in/yaml.v2"
+	"github.com/symfony-cli/symfony-cli/util"
 )
 
 var (
@@ -120,7 +120,7 @@ func getProjectIDFromConfigFile(product CloudProduct, projectRoot string, debug 
 	var config struct {
 		ID string `yaml:"id"`
 	}
-	if err := yaml.Unmarshal(contents, &config); err != nil {
+	if err := util.UnmarshalYAML(contents, &config); err != nil {
 		if debug {
 			fmt.Fprintf(os.Stderr, "ERROR: unable to decode %s config file: %s\n", product, err)
 		}

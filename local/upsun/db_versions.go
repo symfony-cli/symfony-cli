@@ -28,7 +28,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/rs/zerolog"
-	"gopkg.in/yaml.v2"
+	"github.com/symfony-cli/symfony-cli/util"
 )
 
 type serviceConfigs map[string]struct {
@@ -40,7 +40,7 @@ func ReadDBVersionFromPlatformServiceYAML(projectDir string, logger zerolog.Logg
 	configFile := filepath.Join(".platform", "services.yaml")
 	if servicesYAML, err := os.ReadFile(filepath.Join(projectDir, configFile)); err == nil {
 		var services serviceConfigs
-		if err := yaml.Unmarshal(servicesYAML, &services); err == nil {
+		if err := util.UnmarshalYAML(servicesYAML, &services); err == nil {
 			if dbName, dbVersion, err := extractCloudDatabaseType(services); err == nil {
 				logger.Debug().Msg("DB configured in .platform/services.yaml")
 				return configFile, dbName, dbVersion
@@ -64,7 +64,7 @@ func ReadDBVersionFromPlatformServiceYAML(projectDir string, logger zerolog.Logg
 					var config struct {
 						Services serviceConfigs `yaml:"services"`
 					}
-					if err := yaml.Unmarshal(servicesYAML, &config); err == nil {
+					if err := util.UnmarshalYAML(servicesYAML, &config); err == nil {
 						if dbName, dbVersion, err := extractCloudDatabaseType(config.Services); err == nil {
 							logger.Debug().Msgf("DB configured in %s", configFile)
 							return configFile, dbName, dbVersion
@@ -156,7 +156,7 @@ func ReadDBVersionFromDoctrineConfigYAML(projectDir string) (string, error) {
 			} `yaml:"dbal"`
 		} `yaml:"doctrine"`
 	}
-	if err := yaml.Unmarshal(doctrineConfigYAML, &doctrineConfig); err != nil {
+	if err := util.UnmarshalYAML(doctrineConfigYAML, &doctrineConfig); err != nil {
 		// format is wrong
 		return "", err
 	}

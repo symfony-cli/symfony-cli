@@ -22,12 +22,14 @@ package project
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pkg/errors"
 	"github.com/rs/zerolog"
 	"github.com/symfony-cli/console"
-	"gopkg.in/yaml.v2"
+	"github.com/symfony-cli/symfony-cli/util"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
@@ -278,8 +280,44 @@ type fileConfig struct {
 }
 
 type workerFileConfig struct {
-	Cmd   []string `yaml:"cmd"`
-	Watch []string `yaml:"watch"`
+	Cmd   workerCommand `yaml:"cmd"`
+	Watch []string      `yaml:"watch"`
+}
+
+type workerCommand []string
+
+func (cmd *workerCommand) UnmarshalYAML(unmarshal func(any) error) error {
+	// YAML v4 drops nulls from []string, but an empty argument must keep its position.
+	var args []*string
+	if err := unmarshal(&args); err != nil {
+		return err
+	}
+
+	*cmd = make(workerCommand, len(args))
+	for i, arg := range args {
+		if arg != nil {
+			(*cmd)[i] = *arg
+		}
+	}
+
+	return nil
+}
+
+type projectConfigMerge struct{}
+
+func (projectConfigMerge) MergeKeyConfig() yaml.MergeKeyConfig {
+	return yaml.MergeKeyConfig{}
+}
+
+func (projectConfigMerge) MergeMappings(in yaml.MergeKeyInput) (*yaml.Node, error) {
+	// Decode in reverse precedence order so partial overrides keep inherited fields.
+	merged := *in.Target
+	merged.Content = nil
+	for _, source := range slices.Backward(in.Sources) {
+		merged.Content = append(merged.Content, source.Content...)
+	}
+	merged.Content = append(merged.Content, in.Target.Content...)
+	return &merged, nil
 }
 
 // Should only be used when for customers
@@ -296,7 +334,7 @@ func newConfigFromFile(configFile string) (*fileConfig, error) {
 	fileConfig := fileConfig{
 		filename: filepath.Base(configFile),
 	}
-	if err := yaml.Unmarshal(contents, &fileConfig); err != nil {
+	if err := util.UnmarshalYAML(contents, &fileConfig, yaml.WithPlugin(projectConfigMerge{})); err != nil {
 		return nil, err
 	}
 

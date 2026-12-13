@@ -40,8 +40,8 @@ import (
 	composeConsts "github.com/compose-spec/compose-go/consts"
 	"github.com/docker/docker/api/types/container"
 	docker "github.com/docker/docker/client"
+	"github.com/symfony-cli/symfony-cli/util"
 	"github.com/symfony-cli/terminal"
-	"gopkg.in/yaml.v2"
 )
 
 var (
@@ -669,7 +669,7 @@ func (l *Local) getComposeProjectName() string {
 			}{}
 
 			// unmarshall the content of the file to get the project name
-			if err := yaml.Unmarshal(buf, &config); err == nil && config.ProjectName != "" {
+			if err := util.UnmarshalYAML(buf, &config); err == nil && config.ProjectName != "" {
 				return config.ProjectName
 			}
 		}

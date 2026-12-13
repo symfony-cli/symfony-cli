@@ -22,6 +22,7 @@ package commands
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,6 +31,7 @@ import (
 	"text/template"
 
 	"github.com/symfony-cli/symfony-cli/local/upsun"
+	"github.com/symfony-cli/symfony-cli/util"
 )
 
 func TestCreateRequiredFilesProject(t *testing.T) {
@@ -178,5 +180,76 @@ func TestWriteTemplatesDoesNotLeaveTruncatedFilesOnError(t *testing.T) {
 	}
 	if expected := []string{filepath.Join(dir, ".upsun", "config.yaml")}; !slices.Equal(createdFiles, expected) {
 		t.Errorf("got %v, expected %v", createdFiles, expected)
+	}
+}
+
+func TestConfigTemplateParsing(t *testing.T) {
+	content := "requirements:\n" +
+		"  - type: file_exists\n" +
+		"    value: composer.json\n" +
+		"  - type: php_at_least\n" +
+		"    value: 8.1\n" +
+		"\n" +
+		"template: |\n" +
+		"    {{- $hasRedis := false -}}\n" +
+		"    applications:\n" +
+		"        {{ .Slug }}:\n" +
+		"            type: php:{{ .PhpVersion }}\n" +
+		"            # Comments are part of the template\n" +
+		"            hooks:\n" +
+		"                build: |\n" +
+		"                    set -x -e\n" +
+		"\n" +
+		"                    symfony-build\n" +
+		"    routes:\n" +
+		"        \"https://{all}/\": { type: upstream, upstream: \"{{.Slug}}:http\" }\n" +
+		"\n" +
+		"extra_files:\n" +
+		"  \".upsun/varnish.vcl\": |\n" +
+		"    vcl 4.0;\n" +
+		"    import std;\n" +
+		"  .env.upsun: \"APP_ENV=prod\\n\"\n"
+
+	var config configTemplate
+	if err := util.UnmarshalYAML([]byte(content), &config); err != nil {
+		t.Fatal(err)
+	}
+
+	expectedRequirements := []configRequirement{{Type: "file_exists", Value: "composer.json"}, {Type: "php_at_least", Value: "8.1"}}
+	if !slices.Equal(config.Requirements, expectedRequirements) {
+		t.Errorf("got requirements %v, expected %v", config.Requirements, expectedRequirements)
+	}
+	expectedTemplate := "{{- $hasRedis := false -}}\n" +
+		"applications:\n" +
+		"    {{ .Slug }}:\n" +
+		"        type: php:{{ .PhpVersion }}\n" +
+		"        # Comments are part of the template\n" +
+		"        hooks:\n" +
+		"            build: |\n" +
+		"                set -x -e\n" +
+		"\n" +
+		"                symfony-build\n" +
+		"routes:\n" +
+		"    \"https://{all}/\": { type: upstream, upstream: \"{{.Slug}}:http\" }\n"
+	if config.Template != expectedTemplate {
+		t.Errorf("got template %q, expected %q", config.Template, expectedTemplate)
+	}
+	expectedExtraFiles := map[string]string{".upsun/varnish.vcl": "vcl 4.0;\nimport std;\n", ".env.upsun": "APP_ENV=prod\n"}
+	if !maps.Equal(config.ExtraFiles, expectedExtraFiles) {
+		t.Errorf("got extra files %q, expected %q", config.ExtraFiles, expectedExtraFiles)
+	}
+
+	dir := t.TempDir()
+	if config.Match(fakeUpsunRegistry{}, dir, "8.3") {
+		t.Error("expected the template not to match without a composer.json file")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "composer.json"), []byte("{}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !config.Match(fakeUpsunRegistry{}, dir, "8.3") {
+		t.Error("expected the template to match PHP 8.3")
+	}
+	if config.Match(fakeUpsunRegistry{}, dir, "8.0") {
+		t.Error("expected the template not to match PHP 8.0")
 	}
 }
