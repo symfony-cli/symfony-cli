@@ -35,7 +35,7 @@ func checkWSL() {
 	terminal.Println(`You are trying to run the Windows version of the Symfony CLI on WSL (Linux).
 You must use the Linux version to use the Symfony CLI on WSL.
 
-Download it at <href=https://symfony.com/download>https://symfony.com/download</>
-`)
+Download it at <href=https://symfony.com/download>https://symfony.com/download</>`)
+	terminal.Println()
 	os.Exit(1)
 }
