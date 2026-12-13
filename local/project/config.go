@@ -27,7 +27,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/rs/zerolog"
 	"github.com/symfony-cli/console"
-	"gopkg.in/yaml.v2"
+	"github.com/symfony-cli/symfony-cli/util"
 )
 
 const (
@@ -296,7 +296,7 @@ func newConfigFromFile(configFile string) (*fileConfig, error) {
 	fileConfig := fileConfig{
 		filename: filepath.Base(configFile),
 	}
-	if err := yaml.Unmarshal(contents, &fileConfig); err != nil {
+	if err := util.UnmarshalYAML(contents, &fileConfig); err != nil {
 		return nil, err
 	}
 

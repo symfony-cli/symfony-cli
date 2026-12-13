@@ -20,6 +20,9 @@
 package project
 
 import (
+	"os"
+	"path/filepath"
+
 	"github.com/rs/zerolog"
 	"github.com/symfony-cli/console"
 	. "gopkg.in/check.v1"
@@ -135,4 +138,60 @@ func (s *ConfigSuite) TestListenIpFromContext(c *C) {
 		}
 		c.Check(app.Run([]string{"symfony", "--listen-ip=" + tc.listenIp}), IsNil)
 	}
+}
+
+func (s *ConfigSuite) TestConfigFileYAMLCompatibility(c *C) {
+	configFile := filepath.Join(c.MkDir(), ".symfony.local.yaml")
+	c.Assert(os.WriteFile(configFile, []byte(`daemon: yes
+no_workers: off
+http:
+    port: 8000
+    port: 8001
+    preferred_port: 0x1F41
+    allow_http: on
+    no_tls: n
+    use_gzip: Y
+    passthru: yes
+    document_root: 0755
+proxy:
+    domains: [wildcard, on]
+workers:
+    docker_compose: ~
+    messenger_consume_async: ~
+    my_worker:
+        cmd: [symfony, console, app:foo]
+    my_worker:
+        cmd: [symfony, console, app:bar]
+        watch: [config, src]
+`), 0644), IsNil)
+
+	config, err := newConfigFromFile(configFile)
+	c.Assert(err, IsNil)
+	c.Assert(*config.Daemon, Equals, true)
+	c.Assert(*config.NoWorkers, Equals, false)
+	c.Assert(*config.HTTP.Port, Equals, 8001)
+	c.Assert(*config.HTTP.PreferredPort, Equals, 8001)
+	c.Assert(*config.HTTP.AllowHTTP, Equals, true)
+	c.Assert(*config.HTTP.NoTLS, Equals, false)
+	c.Assert(*config.HTTP.UseGzip, Equals, true)
+	c.Assert(*config.HTTP.Passthru, Equals, "yes")
+	c.Assert(*config.HTTP.DocumentRoot, Equals, "0755")
+	c.Assert(config.HTTP.TlsKeyLogFile, IsNil)
+	c.Assert(config.Proxy.Domains, DeepEquals, []string{"wildcard", "on"})
+	c.Assert(config.Workers, HasLen, 3)
+	c.Assert(config.Workers["docker_compose"].Cmd, DeepEquals, []string{"docker", "compose", "up"})
+	c.Assert(config.Workers["messenger_consume_async"].Cmd, DeepEquals, []string{"symfony", "console", "messenger:consume", "async"})
+	c.Assert(config.Workers["my_worker"].Cmd, DeepEquals, []string{"symfony", "console", "app:bar"})
+	c.Assert(config.Workers["my_worker"].Watch, DeepEquals, []string{"config", "src"})
+}
+
+func (s *ConfigSuite) TestEmptyConfigFile(c *C) {
+	configFile := filepath.Join(c.MkDir(), ".symfony.local.yaml")
+	c.Assert(os.WriteFile(configFile, []byte("# nothing configured yet\n"), 0644), IsNil)
+
+	config, err := newConfigFromFile(configFile)
+	c.Assert(err, IsNil)
+	c.Assert(config.Daemon, IsNil)
+	c.Assert(config.HTTP, IsNil)
+	c.Assert(config.Workers, IsNil)
 }

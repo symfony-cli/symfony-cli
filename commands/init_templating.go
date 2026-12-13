@@ -36,7 +36,6 @@ import (
 	"github.com/symfony-cli/symfony-cli/local/upsun"
 	"github.com/symfony-cli/symfony-cli/util"
 	"github.com/symfony-cli/terminal"
-	"gopkg.in/yaml.v2"
 )
 
 const templatesGitRepository = "https://github.com/symfonycorp/cloud-templates.git"
@@ -203,7 +202,7 @@ func getTemplates(checker phpExtensionChecker, product upsun.CloudProduct, rootD
 			return nil, errors.Wrap(err, "could not apply project template")
 		}
 
-		if err := yaml.Unmarshal(templateConfigBytes, &foundTemplate); err != nil {
+		if err := util.UnmarshalYAML(templateConfigBytes, &foundTemplate); err != nil {
 			return nil, errors.Wrap(err, "could not apply project template")
 		}
 
@@ -246,7 +245,7 @@ func getTemplates(checker phpExtensionChecker, product upsun.CloudProduct, rootD
 
 			var templateConfig configTemplate
 
-			if err := yaml.Unmarshal(templateConfigBytes, &templateConfig); err != nil {
+			if err := util.UnmarshalYAML(templateConfigBytes, &templateConfig); err != nil {
 				if isTemplateChosen {
 					return nil, errors.Wrap(err, "could not apply configuration template")
 				}
