@@ -21,9 +21,9 @@ package util
 
 import (
 	"bytes"
-	"errors"
 	"io"
 
+	"github.com/pkg/errors"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -34,10 +34,10 @@ import (
 func UnmarshalYAML(in []byte, out any) error {
 	loader, err := yaml.NewLoader(bytes.NewReader(in), yaml.WithV3Defaults(), yaml.WithUniqueKeys(false), yaml.WithSingleDocument())
 	if err != nil {
-		return err
+		return errors.WithStack(err)
 	}
 	if err := loader.Load(out); err != nil && !errors.Is(err, io.EOF) {
-		return err
+		return errors.WithStack(err)
 	}
 	return nil
 }
