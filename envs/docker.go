@@ -40,6 +40,7 @@ import (
 	composeConsts "github.com/compose-spec/compose-go/v2/consts"
 	"github.com/moby/moby/api/types/container"
 	docker "github.com/moby/moby/client"
+	"github.com/pkg/errors"
 	"github.com/symfony-cli/symfony-cli/util"
 	"github.com/symfony-cli/terminal"
 )
@@ -616,7 +617,7 @@ func dockerDesktopHost() (string, error) {
 
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return "", err
+		return "", errors.WithStack(err)
 	}
 
 	socketPath := filepath.Join(homeDir, ".docker/run/docker.sock")
