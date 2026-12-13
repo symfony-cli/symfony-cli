@@ -22,4 +22,4 @@
 
 package envs
 
-const dockerClientVersion = "v28.5.2"
+const dockerClientVersion = "v0.6.4"
