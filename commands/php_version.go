@@ -23,4 +23,4 @@
 package commands
 
 const LatestPhpMajorVersion = "8.6"
-const LatestPhpMinorVersion = "8.6.0"
+const LatestPhpMinorVersion = "8.6.1"
