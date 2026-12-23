@@ -134,7 +134,7 @@ func TestRunnerSignalProcessGroup(t *testing.T) {
 				_, err := os.Stat(pidFile.PidFile())
 				return child > 0 && err == nil
 			})
-			defer syscall.Kill(-parent, syscall.SIGKILL)
+			defer func() { _ = syscall.Kill(-parent, syscall.SIGKILL) }()
 
 			if tt.restart {
 				waitFor(t, "the command to restart", func() bool {

@@ -234,7 +234,7 @@ func (r *Runner) Run() error {
 			logger.Debug().Msg("Received restart")
 			// We use SIGTERM here because it's nicer and thus when we use our
 			// wrappers, signal will be nicely forwarded
-			r.signal(cmd, syscall.SIGTERM)
+			_ = r.signal(cmd, syscall.SIGTERM)
 			// we need to drain cmdExit channel to unblock cmd channel receiver
 			<-cmdExitChan
 		// Command exited
@@ -303,7 +303,7 @@ func (r *Runner) signal(cmd *exec.Cmd, sig os.Signal) error {
 		return signalProcessGroup(cmd, sig)
 	}
 
-	return cmd.Process.Signal(sig)
+	return errors.WithStack(cmd.Process.Signal(sig))
 }
 
 func (r *Runner) buildCmd() (*exec.Cmd, error) {

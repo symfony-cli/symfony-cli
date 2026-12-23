@@ -22,6 +22,8 @@ package local
 import (
 	"os"
 	"os/exec"
+
+	"github.com/pkg/errors"
 )
 
 func buildCmd(*exec.Cmd, bool) error {
@@ -29,5 +31,5 @@ func buildCmd(*exec.Cmd, bool) error {
 }
 
 func signalProcessGroup(cmd *exec.Cmd, sig os.Signal) error {
-	return cmd.Process.Signal(sig)
+	return errors.WithStack(cmd.Process.Signal(sig))
 }
