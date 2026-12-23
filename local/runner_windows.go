@@ -19,8 +19,15 @@
 
 package local
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+)
 
 func buildCmd(*exec.Cmd, bool) error {
 	return nil
+}
+
+func signalProcessGroup(cmd *exec.Cmd, sig os.Signal) error {
+	return cmd.Process.Signal(sig)
 }

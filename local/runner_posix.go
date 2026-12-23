@@ -23,6 +23,7 @@
 package local
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -36,4 +37,10 @@ func buildCmd(cmd *exec.Cmd, foreground bool) error {
 	}
 
 	return nil
+}
+
+// signalProcessGroup relies on buildCmd making each command the leader of its
+// own process group
+func signalProcessGroup(cmd *exec.Cmd, sig os.Signal) error {
+	return syscall.Kill(-cmd.Process.Pid, sig.(syscall.Signal))
 }

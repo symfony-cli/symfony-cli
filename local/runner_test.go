@@ -22,9 +22,12 @@
 package local
 
 import (
+	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -81,5 +84,93 @@ sleep 30
 
 	if gap := starts[2].Sub(starts[1]); gap < 4500*time.Millisecond {
 		t.Errorf("restart after a failure happened after only %s, expected a 5 seconds delay", gap)
+	}
+}
+
+func TestRunnerSignalProcessGroup(t *testing.T) {
+	// never let the signals sent below kill the test binary
+	ignored := make(chan os.Signal, 1)
+	signal.Notify(ignored, syscall.SIGTERM)
+	defer signal.Stop(ignored)
+
+	for name, tt := range map[string]struct {
+		signalProcessGroup bool
+		restart            bool
+	}{
+		"shutdown":              {signalProcessGroup: true},
+		"restart":               {signalProcessGroup: true, restart: true},
+		"shutdown command only": {signalProcessGroup: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
+
+			watched := filepath.Join(dir, "watched")
+			if err := os.WriteFile(watched, nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			// like the PHP built-in web server with workers, when asked to stop
+			// this command waits for its child without forwarding the signal
+			pids := filepath.Join(dir, "pids")
+			script := `trap : TERM; sleep 30 & echo $$ $! >> "$0"; wait $!; wait $!`
+			pidFile := pid.New(dir, []string{"/bin/sh", "-c", script, pids})
+			pidFile.Watched = []string{watched}
+			runner, err := NewRunner(pidFile, RunnerModeLoopAttached)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runner.SignalProcessGroup = tt.signalProcessGroup
+
+			done := make(chan error, 1)
+			go func() { done <- runner.Run() }()
+
+			// the PID file is written once the runner is about to wait for events
+			var parent, child int
+			waitFor(t, "the command to start", func() bool {
+				b, _ := os.ReadFile(pids)
+				_, _ = fmt.Sscan(string(b), &parent, &child)
+				_, err := os.Stat(pidFile.PidFile())
+				return child > 0 && err == nil
+			})
+			defer syscall.Kill(-parent, syscall.SIGKILL)
+
+			if tt.restart {
+				waitFor(t, "the command to restart", func() bool {
+					_ = os.WriteFile(watched, []byte("changed"), 0644)
+					b, _ := os.ReadFile(pids)
+					return strings.Count(string(b), "\n") > 1
+				})
+			}
+
+			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+
+			if !tt.signalProcessGroup {
+				time.Sleep(200 * time.Millisecond)
+				if err := syscall.Kill(child, 0); err != nil {
+					t.Errorf("expected the child not to be signaled: %s", err)
+				}
+				return
+			}
+			waitFor(t, "the command and its child to exit", func() bool {
+				return syscall.Kill(-parent, 0) == syscall.ESRCH
+			})
+		})
+	}
+}
+
+func waitFor(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+
+	for deadline := time.Now().Add(10 * time.Second); !condition(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
 	}
 }
