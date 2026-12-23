@@ -63,6 +63,10 @@ type Runner struct {
 	BuildCmdHook        func(*exec.Cmd) error
 	SuccessHook         func(*Runner, *exec.Cmd)
 	AlwaysRestartOnExit bool
+	// SignalProcessGroup sends signals to the command and all its children
+	// instead of the command only. It is meant for commands that do not forward
+	// signals to their children by themselves.
+	SignalProcessGroup bool
 }
 
 func NewRunner(pidFile *pid.PidFile, mode runnerMode) (*Runner, error) {
@@ -221,7 +225,7 @@ func (r *Runner) Run() error {
 		select {
 		case sig := <-sigChan:
 			logger.Info().Msgf("Signal \"%s\" received, forwarding and exiting\n", sig)
-			err := cmd.Process.Signal(sig)
+			err := r.signal(cmd, sig)
 			if err != nil && runtime.GOOS == "windows" && strings.Contains(err.Error(), "not supported by windows") {
 				return exec.Command("CMD", "/C", "TASKKILL", "/F", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
 			}
@@ -230,7 +234,7 @@ func (r *Runner) Run() error {
 			logger.Debug().Msg("Received restart")
 			// We use SIGTERM here because it's nicer and thus when we use our
 			// wrappers, signal will be nicely forwarded
-			cmd.Process.Signal(syscall.SIGTERM)
+			_ = r.signal(cmd, syscall.SIGTERM)
 			// we need to drain cmdExit channel to unblock cmd channel receiver
 			<-cmdExitChan
 		// Command exited
@@ -292,6 +296,14 @@ func (r *Runner) Run() error {
 
 		logger.Info().Msg("Restarting command")
 	}
+}
+
+func (r *Runner) signal(cmd *exec.Cmd, sig os.Signal) error {
+	if r.SignalProcessGroup {
+		return signalProcessGroup(cmd, sig)
+	}
+
+	return errors.WithStack(cmd.Process.Signal(sig))
 }
 
 func (r *Runner) buildCmd() (*exec.Cmd, error) {

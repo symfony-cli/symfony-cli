@@ -19,8 +19,17 @@
 
 package local
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+
+	"github.com/pkg/errors"
+)
 
 func buildCmd(*exec.Cmd, bool) error {
 	return nil
+}
+
+func signalProcessGroup(cmd *exec.Cmd, sig os.Signal) error {
+	return errors.WithStack(cmd.Process.Signal(sig))
 }

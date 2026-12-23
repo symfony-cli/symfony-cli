@@ -185,6 +185,9 @@ func (p *Server) Start(ctx context.Context, pidFile *pid.PidFile) (*pid.PidFile,
 		return phpPidFile, nil, err
 	}
 	runner.AlwaysRestartOnExit = true
+	// on shutdown, the built-in web server waits for its workers
+	// (PHP_CLI_SERVER_WORKERS) to exit but does not ask them to
+	runner.SignalProcessGroup = p.Version.IsCLIServer()
 	runner.BuildCmdHook = serverCmdHook(e, workingDir, env)
 
 	return phpPidFile, func() error {
